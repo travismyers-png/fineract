@@ -20,9 +20,13 @@ package org.apache.fineract.notification.service;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.apache.fineract.infrastructure.core.data.PaginationParametersDataValidator;
 import org.apache.fineract.infrastructure.core.service.Page;
 import org.apache.fineract.infrastructure.core.service.PaginationHelper;
 import org.apache.fineract.infrastructure.core.service.SearchParameters;
@@ -39,6 +43,9 @@ import org.springframework.jdbc.core.RowMapper;
 @RequiredArgsConstructor
 public class NotificationReadPlatformServiceImpl implements NotificationReadPlatformService {
 
+    private static final Set<String> SUPPORTED_ORDER_BY_VALUES = new HashSet<>(Arrays.asList("id", "userId",
+            "objectType", "objectId", "actor", "action", "content", "isSystemGenerated", "createdAt"));
+
     private HashMap<Long, HashMap<Long, CacheNotificationResponseHeader>> tenantNotificationResponseHeaderCache = new HashMap<>();
 
     private final NotificationDataRow notificationDataRow = new NotificationDataRow();
@@ -47,6 +54,7 @@ public class NotificationReadPlatformServiceImpl implements NotificationReadPlat
     private final JdbcTemplate jdbcTemplate;
     private final PlatformSecurityContext context;
     private final ColumnValidator columnValidator;
+    private final PaginationParametersDataValidator paginationParametersDataValidator;
     private final PaginationHelper paginationHelper;
     private final DatabaseSpecificSQLGenerator sqlGenerator;
 
@@ -136,6 +144,8 @@ public class NotificationReadPlatformServiceImpl implements NotificationReadPlat
         sqlBuilder.append(sql);
 
         if (searchParameters.hasOrderBy()) {
+            this.paginationParametersDataValidator.validateOrderByValues(searchParameters.getOrderBy(),
+                    searchParameters.getSortOrder(), SUPPORTED_ORDER_BY_VALUES, "notification");
             sqlBuilder.append(" order by ").append(searchParameters.getOrderBy());
             this.columnValidator.validateSqlInjection(sqlBuilder.toString(), searchParameters.getOrderBy());
             if (searchParameters.hasSortOrder()) {

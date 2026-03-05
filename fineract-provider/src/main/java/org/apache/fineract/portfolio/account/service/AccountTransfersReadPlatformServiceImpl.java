@@ -24,9 +24,12 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.data.EnumOptionData;
+import org.apache.fineract.infrastructure.core.data.PaginationParametersDataValidator;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.core.service.Page;
 import org.apache.fineract.infrastructure.core.service.PaginationHelper;
@@ -53,11 +56,16 @@ import org.springframework.util.CollectionUtils;
 public class AccountTransfersReadPlatformServiceImpl implements AccountTransfersReadPlatformService {
 
     private static final DateTimeFormatter DATE_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    private static final Set<String> SUPPORTED_ORDER_BY_VALUES = new HashSet<>(Arrays.asList("id", "transferAmount",
+            "transferDate", "fromOfficeName", "toOfficeName", "fromClientName", "toClientName",
+            "fromAccountNo", "toAccountNo", "fromAccountTypeId", "toAccountTypeId"));
+
     private final JdbcTemplate jdbcTemplate;
     private final ClientReadPlatformService clientReadPlatformService;
     private final OfficeReadPlatformService officeReadPlatformService;
     private final PortfolioAccountReadPlatformService portfolioAccountReadPlatformService;
     private final ColumnValidator columnValidator;
+    private final PaginationParametersDataValidator paginationParametersDataValidator;
     private final DatabaseSpecificSQLGenerator sqlGenerator;
     // mapper
     private final AccountTransfersMapper accountTransfersMapper;
@@ -198,6 +206,8 @@ public class AccountTransfersReadPlatformServiceImpl implements AccountTransfers
     public Page<AccountTransferData> retrieveAll(final SearchParameters searchParameters, final Long accountDetailId) {
         Stream.of(searchParameters.getOrderBy(), searchParameters.getSortOrder(), searchParameters.getExternalId())
                 .forEach(sqlValidator::validate);
+        this.paginationParametersDataValidator.validateOrderByValues(searchParameters.getOrderBy(),
+                searchParameters.getSortOrder(), SUPPORTED_ORDER_BY_VALUES, "accounttransfer");
         final StringBuilder sqlBuilder = new StringBuilder(200);
         sqlBuilder.append("select " + sqlGenerator.calcFoundRows() + " ");
         sqlBuilder.append(this.accountTransfersMapper.schema());
@@ -277,6 +287,8 @@ public class AccountTransfersReadPlatformServiceImpl implements AccountTransfers
 
         if (searchParameters != null) {
             if (searchParameters.hasOrderBy()) {
+                this.paginationParametersDataValidator.validateOrderByValues(searchParameters.getOrderBy(),
+                        searchParameters.getSortOrder(), SUPPORTED_ORDER_BY_VALUES, "accounttransfer");
                 sqlBuilder.append(" order by ").append(searchParameters.getOrderBy());
                 this.columnValidator.validateSqlInjection(sqlBuilder.toString(), searchParameters.getOrderBy());
                 if (searchParameters.hasSortOrder()) {

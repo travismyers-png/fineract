@@ -23,8 +23,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.apache.fineract.infrastructure.core.data.PaginationParametersDataValidator;
 import org.apache.fineract.infrastructure.core.domain.ExternalId;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
@@ -49,11 +53,15 @@ import org.springframework.jdbc.core.RowMapper;
 @RequiredArgsConstructor
 public class OfficeReadPlatformServiceImpl implements OfficeReadPlatformService {
 
+    private static final Set<String> SUPPORTED_ORDER_BY_VALUES = new HashSet<>(Arrays.asList("id", "name",
+            "nameDecorated", "externalId", "openingDate", "hierarchy", "parentId", "parentName"));
+
     private final JdbcTemplate jdbcTemplate;
     private final DatabaseSpecificSQLGenerator sqlGenerator;
     private final PlatformSecurityContext context;
     private final CurrencyReadPlatformService currencyReadPlatformService;
     private final ColumnValidator columnValidator;
+    private final PaginationParametersDataValidator paginationParametersDataValidator;
 
     private final OfficeRepository officeRepository;
     private final OfficeDataMapper officeDataMapper;
@@ -160,6 +168,8 @@ public class OfficeReadPlatformServiceImpl implements OfficeReadPlatformService 
         sqlBuilder.append(" where o.hierarchy like ? ");
         if (searchParameters != null) {
             if (searchParameters.hasOrderBy()) {
+                this.paginationParametersDataValidator.validateOrderByValues(searchParameters.getOrderBy(),
+                        searchParameters.getSortOrder(), SUPPORTED_ORDER_BY_VALUES, "office");
                 this.columnValidator.validateSqlInjection(sqlBuilder.toString(), searchParameters.getOrderBy());
                 sqlBuilder.append("order by ").append(searchParameters.getOrderBy());
                 if (searchParameters.hasSortOrder()) {

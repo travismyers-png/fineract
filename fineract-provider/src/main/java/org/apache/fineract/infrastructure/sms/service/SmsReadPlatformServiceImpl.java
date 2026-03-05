@@ -24,9 +24,12 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.apache.fineract.infrastructure.core.data.EnumOptionData;
+import org.apache.fineract.infrastructure.core.data.PaginationParametersDataValidator;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.core.service.Page;
@@ -48,10 +51,14 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class SmsReadPlatformServiceImpl implements SmsReadPlatformService {
 
+    private static final Set<String> SUPPORTED_ORDER_BY_VALUES = new HashSet<>(Arrays.asList("id", "groupId",
+            "clientId", "staffId", "statusId", "mobileNo", "message", "providerId", "campaignName"));
+
     private final JdbcTemplate jdbcTemplate;
     private final DatabaseSpecificSQLGenerator sqlGenerator;
     private final PaginationHelper paginationHelper;
     private final ColumnValidator columnValidator;
+    private final PaginationParametersDataValidator paginationParametersDataValidator;
     private final SqlValidator sqlValidator;
     private SmsMapper smsRowMapper;
 
@@ -232,6 +239,8 @@ public class SmsReadPlatformServiceImpl implements SmsReadPlatformService {
         }
 
         if (searchParameters.hasOrderBy()) {
+            this.paginationParametersDataValidator.validateOrderByValues(searchParameters.getOrderBy(),
+                    searchParameters.getSortOrder(), SUPPORTED_ORDER_BY_VALUES, "sms");
             sqlBuilder.append(" order by ").append(searchParameters.getOrderBy());
             this.columnValidator.validateSqlInjection(sqlBuilder.toString(), searchParameters.getOrderBy());
             if (searchParameters.hasSortOrder()) {

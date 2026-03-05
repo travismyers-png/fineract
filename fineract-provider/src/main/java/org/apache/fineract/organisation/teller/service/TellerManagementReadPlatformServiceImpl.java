@@ -23,9 +23,13 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
+import org.apache.fineract.infrastructure.core.data.PaginationParametersDataValidator;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
 import org.apache.fineract.infrastructure.core.service.Page;
 import org.apache.fineract.infrastructure.core.service.PaginationHelper;
@@ -59,6 +63,10 @@ import org.springframework.util.CollectionUtils;
 @RequiredArgsConstructor
 public class TellerManagementReadPlatformServiceImpl implements TellerManagementReadPlatformService {
 
+    private static final Set<String> SUPPORTED_ORDER_BY_VALUES = new HashSet<>(Arrays.asList("id", "cashierId",
+            "txnType", "txnAmount", "txnDate", "entityType", "entityId", "createdDate", "currencyCode",
+            "cashierName", "created_date"));
+
     private final JdbcTemplate jdbcTemplate;
     private final PlatformSecurityContext context;
     private final OfficeReadPlatformService officeReadPlatformService;
@@ -66,6 +74,7 @@ public class TellerManagementReadPlatformServiceImpl implements TellerManagement
     private final CurrencyReadPlatformService currencyReadPlatformService;
     private final DatabaseSpecificSQLGenerator sqlGenerator;
     private final PaginationHelper paginationHelper;
+    private final PaginationParametersDataValidator paginationParametersDataValidator;
     private final SqlValidator sqlValidator;
 
     private static final class TellerMapper implements RowMapper<TellerData> {
@@ -270,6 +279,8 @@ public class TellerManagementReadPlatformServiceImpl implements TellerManagement
     public CashierTransactionsWithSummaryData retrieveCashierTransactionsWithSummary(final Long cashierId, final boolean includeAllTellers,
             final LocalDate fromDate, final LocalDate toDate, final String currencyCode, final SearchParameters searchParameters) {
 
+        this.paginationParametersDataValidator.validateOrderByValues(searchParameters.getOrderBy(),
+                searchParameters.getSortOrder(), SUPPORTED_ORDER_BY_VALUES, "cashiertransaction");
         sqlValidator.validate(searchParameters.getOrderBy());
         sqlValidator.validate(searchParameters.getSortOrder());
         final String nextDay = sqlGenerator.incrementDateByOneDay("c.end_date");
@@ -315,6 +326,8 @@ public class TellerManagementReadPlatformServiceImpl implements TellerManagement
     public Page<CashierTransactionData> retrieveCashierTransactions(final Long cashierId, final boolean includeAllTellers,
             final LocalDate fromDate, final LocalDate toDate, final String currencyCode, final SearchParameters searchParameters) {
 
+        this.paginationParametersDataValidator.validateOrderByValues(searchParameters.getOrderBy(),
+                searchParameters.getSortOrder(), SUPPORTED_ORDER_BY_VALUES, "cashiertransaction");
         sqlValidator.validate(searchParameters.getOrderBy());
         sqlValidator.validate(searchParameters.getSortOrder());
         final String nextDay = sqlGenerator.incrementDateByOneDay("c.end_date");
