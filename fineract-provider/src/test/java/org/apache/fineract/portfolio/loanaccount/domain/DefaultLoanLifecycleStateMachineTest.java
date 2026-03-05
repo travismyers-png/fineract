@@ -27,6 +27,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.Collections;
 import org.apache.fineract.infrastructure.core.service.ThreadLocalContextUtil;
 import org.apache.fineract.infrastructure.event.business.domain.loan.LoanStatusChangedBusinessEvent;
 import org.apache.fineract.infrastructure.event.business.service.BusinessEventNotifierService;
@@ -468,6 +470,300 @@ class DefaultLoanLifecycleStateMachineTest {
         // then
         verify(loan).setLoanStatus(LoanStatus.CLOSED_OBLIGATIONS_MET);
         verify(businessEventNotifierService).notifyPostBusinessEvent(any(LoanStatusChangedBusinessEvent.class));
+    }
+
+    // ---- determineAndTransition tests ----
+
+    // From ACTIVE status
+
+    @Test
+    public void testDetermineAndTransitionFromActive_overpaid_shouldTransitionToOverpaid() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money zero = Money.of(currency, BigDecimal.ZERO);
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.ACTIVE);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(BigDecimal.TEN);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(zero);
+        Mockito.when(loanSummary.isRepaidInFull(currency)).thenReturn(true);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan).setLoanStatus(LoanStatus.OVERPAID);
+        verify(loan).setOverpaidOnDate(transactionDate);
+        verify(businessEventNotifierService).notifyPostBusinessEvent(any(LoanStatusChangedBusinessEvent.class));
+    }
+
+    @Test
+    public void testDetermineAndTransitionFromActive_repaidInFullAllChargesPaid_shouldTransitionToClosedObligationsMet() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money zero = Money.of(currency, BigDecimal.ZERO);
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.ACTIVE);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(null);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(zero);
+        Mockito.when(loanSummary.isRepaidInFull(currency)).thenReturn(true);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan).setLoanStatus(LoanStatus.CLOSED_OBLIGATIONS_MET);
+        verify(loan).setClosedOnDate(transactionDate);
+        verify(loan).setActualMaturityDate(transactionDate);
+        verify(businessEventNotifierService).notifyPostBusinessEvent(any(LoanStatusChangedBusinessEvent.class));
+    }
+
+    @Test
+    public void testDetermineAndTransitionFromActive_stillOutstanding_shouldNotTransition() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money outstanding = Money.of(currency, BigDecimal.valueOf(500));
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.ACTIVE);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(null);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(outstanding);
+        Mockito.when(loanSummary.isRepaidInFull(currency)).thenReturn(false);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan, Mockito.never()).setLoanStatus(any());
+        verify(businessEventNotifierService, Mockito.never()).notifyPostBusinessEvent(any());
+    }
+
+    // From OVERPAID status
+
+    @Test
+    public void testDetermineAndTransitionFromOverpaid_repaidInFull_shouldTransitionToClosedObligationsMet() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money zero = Money.of(currency, BigDecimal.ZERO);
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.OVERPAID);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(null);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(zero);
+        Mockito.when(loanSummary.isRepaidInFull(currency)).thenReturn(true);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan).setLoanStatus(LoanStatus.CLOSED_OBLIGATIONS_MET);
+        verify(loan).setClosedOnDate(transactionDate);
+        verify(loan).setActualMaturityDate(transactionDate);
+        verify(businessEventNotifierService).notifyPostBusinessEvent(any(LoanStatusChangedBusinessEvent.class));
+    }
+
+    @Test
+    public void testDetermineAndTransitionFromOverpaid_hasOutstanding_shouldTransitionToActive() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money outstanding = Money.of(currency, BigDecimal.valueOf(100));
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.OVERPAID);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(null);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(outstanding);
+        Mockito.when(loanSummary.isRepaidInFull(currency)).thenReturn(false);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan).setLoanStatus(LoanStatus.ACTIVE);
+        verify(loan).handleMaturityDateActivate();
+        verify(businessEventNotifierService).notifyPostBusinessEvent(any(LoanStatusChangedBusinessEvent.class));
+    }
+
+    @Test
+    public void testDetermineAndTransitionFromOverpaid_stillOverpaid_shouldNotTransition() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money zero = Money.of(currency, BigDecimal.ZERO);
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.OVERPAID);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(BigDecimal.TEN);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(zero);
+        Mockito.when(loanSummary.isRepaidInFull(currency)).thenReturn(false);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan, Mockito.never()).setLoanStatus(any());
+        verify(businessEventNotifierService, Mockito.never()).notifyPostBusinessEvent(any());
+    }
+
+    // From CLOSED_OBLIGATIONS_MET status
+
+    @Test
+    public void testDetermineAndTransitionFromClosedObligationsMet_nowOverpaid_shouldTransitionToOverpaid() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money zero = Money.of(currency, BigDecimal.ZERO);
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.CLOSED_OBLIGATIONS_MET);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(BigDecimal.TEN);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(zero);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan).setLoanStatus(LoanStatus.OVERPAID);
+        verify(loan).setOverpaidOnDate(transactionDate);
+        verify(loan).setClosedOnDate(null);
+        verify(loan).setActualMaturityDate(null);
+        verify(businessEventNotifierService).notifyPostBusinessEvent(any(LoanStatusChangedBusinessEvent.class));
+    }
+
+    @Test
+    public void testDetermineAndTransitionFromClosedObligationsMet_hasOutstanding_shouldTransitionToActive() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money outstanding = Money.of(currency, BigDecimal.valueOf(200));
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.CLOSED_OBLIGATIONS_MET);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(null);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(outstanding);
+        Mockito.when(loanSummary.isRepaidInFull(currency)).thenReturn(false);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan).setLoanStatus(LoanStatus.ACTIVE);
+        verify(loan, Mockito.atLeastOnce()).setClosedOnDate(null);
+        verify(loan).setActualMaturityDate(null);
+        verify(loan).handleMaturityDateActivate();
+        verify(businessEventNotifierService).notifyPostBusinessEvent(any(LoanStatusChangedBusinessEvent.class));
+    }
+
+    @Test
+    public void testDetermineAndTransitionFromClosedObligationsMet_stillClosed_shouldNotTransition() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money zero = Money.of(currency, BigDecimal.ZERO);
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.CLOSED_OBLIGATIONS_MET);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(null);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(zero);
+        Mockito.when(loanSummary.isRepaidInFull(currency)).thenReturn(true);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan, Mockito.never()).setLoanStatus(any());
+        verify(businessEventNotifierService, Mockito.never()).notifyPostBusinessEvent(any());
+    }
+
+    // From CLOSED_WRITTEN_OFF status
+
+    @Test
+    public void testDetermineAndTransitionFromClosedWrittenOff_hasOutstanding_shouldTransitionToActive() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money outstanding = Money.of(currency, BigDecimal.valueOf(300));
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.CLOSED_WRITTEN_OFF);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(null);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(outstanding);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan).setLoanStatus(LoanStatus.ACTIVE);
+        verify(businessEventNotifierService).notifyPostBusinessEvent(any(LoanStatusChangedBusinessEvent.class));
+    }
+
+    @Test
+    public void testDetermineAndTransitionFromClosedWrittenOff_noOutstanding_shouldNotTransition() {
+        // given
+        LocalDate transactionDate = LocalDate.of(2024, 1, 15);
+        MonetaryCurrency currency = new MonetaryCurrency("USD", 2, null);
+        Money zero = Money.of(currency, BigDecimal.ZERO);
+
+        Loan loan = Mockito.mock(Loan.class);
+        LoanSummary loanSummary = Mockito.mock(LoanSummary.class);
+        Mockito.when(loan.getStatus()).thenReturn(LoanStatus.CLOSED_WRITTEN_OFF);
+        Mockito.when(loan.getTotalOverpaid()).thenReturn(null);
+        Mockito.when(loan.getSummary()).thenReturn(loanSummary);
+        Mockito.when(loan.getCurrency()).thenReturn(currency);
+        Mockito.when(loan.getLoanCharges()).thenReturn(Collections.emptySet());
+        Mockito.when(loanSummary.getTotalOutstanding(currency)).thenReturn(zero);
+
+        // when
+        underTest.determineAndTransition(loan, transactionDate);
+
+        // then
+        verify(loan, Mockito.never()).setLoanStatus(any());
+        verify(businessEventNotifierService, Mockito.never()).notifyPostBusinessEvent(any());
     }
 
     private Loan createLoanWithStatus(LoanStatus status) {
