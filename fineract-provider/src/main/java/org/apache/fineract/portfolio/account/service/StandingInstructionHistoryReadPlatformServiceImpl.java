@@ -25,8 +25,12 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.apache.fineract.infrastructure.core.data.EnumOptionData;
+import org.apache.fineract.infrastructure.core.data.PaginationParametersDataValidator;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.core.service.Page;
@@ -45,9 +49,14 @@ import org.springframework.jdbc.core.RowMapper;
 
 public class StandingInstructionHistoryReadPlatformServiceImpl implements StandingInstructionHistoryReadPlatformService {
 
+    private static final Set<String> SUPPORTED_ORDER_BY_VALUES = new HashSet<>(Arrays.asList("id", "name",
+            "status", "executionTime", "amount", "errorLog", "fromOfficeId", "fromOfficeName",
+            "toOfficeId", "toOfficeName", "fromClientId", "fromClientName", "toClientId", "toClientName"));
+
     private final JdbcTemplate jdbcTemplate;
     private final DatabaseSpecificSQLGenerator sqlGenerator;
     private final ColumnValidator columnValidator;
+    private final PaginationParametersDataValidator paginationParametersDataValidator;
 
     // mapper
     private final StandingInstructionHistoryMapper standingInstructionHistoryMapper;
@@ -56,11 +65,13 @@ public class StandingInstructionHistoryReadPlatformServiceImpl implements Standi
     private final PaginationHelper paginationHelper;
 
     public StandingInstructionHistoryReadPlatformServiceImpl(final JdbcTemplate jdbcTemplate, final ColumnValidator columnValidator,
+            PaginationParametersDataValidator paginationParametersDataValidator,
             DatabaseSpecificSQLGenerator sqlGenerator, PaginationHelper paginationHelper) {
         this.jdbcTemplate = jdbcTemplate;
         this.sqlGenerator = sqlGenerator;
         this.standingInstructionHistoryMapper = new StandingInstructionHistoryMapper();
         this.columnValidator = columnValidator;
+        this.paginationParametersDataValidator = paginationParametersDataValidator;
         this.paginationHelper = paginationHelper;
     }
 
@@ -137,6 +148,8 @@ public class StandingInstructionHistoryReadPlatformServiceImpl implements Standi
 
         final SearchParameters searchParameters = standingInstructionDTO.searchParameters();
         if (searchParameters.hasOrderBy()) {
+            this.paginationParametersDataValidator.validateOrderByValues(searchParameters.getOrderBy(),
+                    searchParameters.getSortOrder(), SUPPORTED_ORDER_BY_VALUES, "standinginstructionhistory");
             sqlBuilder.append(" order by ").append(searchParameters.getOrderBy());
             this.columnValidator.validateSqlInjection(sqlBuilder.toString(), searchParameters.getOrderBy());
             if (searchParameters.hasSortOrder()) {

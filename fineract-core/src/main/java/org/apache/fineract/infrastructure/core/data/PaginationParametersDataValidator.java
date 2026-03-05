@@ -54,6 +54,29 @@ public class PaginationParametersDataValidator {
         throwExceptionIfValidationWarningsExist(dataValidationErrors);
     }
 
+    public void validateOrderByValues(final String orderBy, final String sortOrder, final Set<String> supportedOrderByValues,
+            final String resourceName) {
+        final List<ApiParameterError> dataValidationErrors = new ArrayList<>();
+        if (orderBy != null && !supportedOrderByValues.contains(orderBy)) {
+            final String defaultUserMessage = "The orderBy value '" + orderBy
+                    + "' is not supported. The supported orderBy values are " + supportedOrderByValues;
+            final ApiParameterError error = ApiParameterError.parameterError(
+                    "validation.msg." + resourceName + ".orderBy.value.is.not.supported", defaultUserMessage, "orderBy", orderBy,
+                    supportedOrderByValues.toString());
+            dataValidationErrors.add(error);
+        }
+
+        if (sortOrder != null && !sortOrderValues.contains(sortOrder.toUpperCase())) {
+            final String defaultUserMessage = "The sortOrder value '" + sortOrder
+                    + "' is not supported. The supported sortOrder values are " + sortOrderValues;
+            final ApiParameterError error = ApiParameterError.parameterError(
+                    "validation.msg." + resourceName + ".sortOrder.value.is.not.supported", defaultUserMessage, "sortOrder", sortOrder,
+                    sortOrderValues.toString());
+            dataValidationErrors.add(error);
+        }
+        throwExceptionIfValidationWarningsExist(dataValidationErrors);
+    }
+
     private void throwExceptionIfValidationWarningsExist(final List<ApiParameterError> dataValidationErrors) {
         if (!dataValidationErrors.isEmpty()) {
             throw new PlatformApiDataValidationException(dataValidationErrors);

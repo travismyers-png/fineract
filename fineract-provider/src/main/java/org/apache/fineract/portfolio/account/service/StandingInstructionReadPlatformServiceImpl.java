@@ -33,8 +33,11 @@ import java.time.MonthDay;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.apache.fineract.infrastructure.core.data.EnumOptionData;
+import org.apache.fineract.infrastructure.core.data.PaginationParametersDataValidator;
 import org.apache.fineract.infrastructure.core.domain.JdbcSupport;
 import org.apache.fineract.infrastructure.core.service.DateUtils;
 import org.apache.fineract.infrastructure.core.service.Page;
@@ -67,6 +70,12 @@ import org.springframework.util.CollectionUtils;
 
 public class StandingInstructionReadPlatformServiceImpl implements StandingInstructionReadPlatformService {
 
+    private static final Set<String> SUPPORTED_ORDER_BY_VALUES = new HashSet<>(Arrays.asList("id", "name",
+            "priority", "status", "instructionType", "amount", "validFrom", "validTill",
+            "recurrenceType", "recurrenceFrequency", "recurrenceInterval", "transferType",
+            "fromOfficeId", "fromOfficeName", "toOfficeId", "toOfficeName",
+            "fromClientId", "fromClientName", "toClientId", "toClientName"));
+
     private final JdbcTemplate jdbcTemplate;
     private final ColumnValidator columnValidator;
     private final ClientReadPlatformService clientReadPlatformService;
@@ -81,10 +90,13 @@ public class StandingInstructionReadPlatformServiceImpl implements StandingInstr
     // pagination
     private final PaginationHelper paginationHelper;
 
+    private final PaginationParametersDataValidator paginationParametersDataValidator;
+
     public StandingInstructionReadPlatformServiceImpl(final JdbcTemplate jdbcTemplate,
             final ClientReadPlatformService clientReadPlatformService, final OfficeReadPlatformService officeReadPlatformService,
             final PortfolioAccountReadPlatformService portfolioAccountReadPlatformService,
             final DropdownReadPlatformService dropdownReadPlatformService, final ColumnValidator columnValidator,
+            PaginationParametersDataValidator paginationParametersDataValidator,
             DatabaseSpecificSQLGenerator sqlGenerator, PaginationHelper paginationHelper) {
         this.jdbcTemplate = jdbcTemplate;
         this.clientReadPlatformService = clientReadPlatformService;
@@ -94,6 +106,7 @@ public class StandingInstructionReadPlatformServiceImpl implements StandingInstr
         this.sqlGenerator = sqlGenerator;
         this.standingInstructionMapper = new StandingInstructionMapper();
         this.columnValidator = columnValidator;
+        this.paginationParametersDataValidator = paginationParametersDataValidator;
         this.paginationHelper = paginationHelper;
     }
 
@@ -307,6 +320,8 @@ public class StandingInstructionReadPlatformServiceImpl implements StandingInstr
 
         final SearchParameters searchParameters = standingInstructionDTO.searchParameters();
         if (searchParameters.hasOrderBy()) {
+            this.paginationParametersDataValidator.validateOrderByValues(searchParameters.getOrderBy(),
+                    searchParameters.getSortOrder(), SUPPORTED_ORDER_BY_VALUES, "standinginstruction");
             sqlBuilder.append(" order by ").append(searchParameters.getOrderBy());
             this.columnValidator.validateSqlInjection(sqlBuilder.toString(), searchParameters.getOrderBy());
             if (searchParameters.hasSortOrder()) {

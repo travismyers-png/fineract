@@ -36,6 +36,7 @@ import org.apache.fineract.accounting.journalentry.service.JournalEntryWritePlat
 import org.apache.fineract.accounting.producttoaccountmapping.domain.ProductToGLAccountMappingRepository;
 import org.apache.fineract.accounting.rule.domain.AccountingRuleRepository;
 import org.apache.fineract.infrastructure.configuration.service.ConfigurationReadPlatformService;
+import org.apache.fineract.infrastructure.core.data.PaginationParametersDataValidator;
 import org.apache.fineract.infrastructure.core.service.PaginationHelper;
 import org.apache.fineract.infrastructure.core.service.database.DatabaseSpecificSQLGenerator;
 import org.apache.fineract.infrastructure.event.business.service.BusinessEventNotifierService;
@@ -77,10 +78,12 @@ public class AccountingJournalEntryConfiguration {
     @ConditionalOnMissingBean(JournalEntryReadPlatformService.class)
     public JournalEntryReadPlatformService journalEntryReadPlatformService(JdbcTemplate jdbcTemplate,
             GLAccountReadPlatformService glAccountReadPlatformService, OfficeReadPlatformService officeReadPlatformService,
-            ColumnValidator columnValidator, FinancialActivityAccountRepositoryWrapper financialActivityAccountRepositoryWrapper,
+            ColumnValidator columnValidator, PaginationParametersDataValidator paginationParametersDataValidator,
+            FinancialActivityAccountRepositoryWrapper financialActivityAccountRepositoryWrapper,
             PaginationHelper paginationHelper, DatabaseSpecificSQLGenerator sqlGenerator) {
         return new JournalEntryReadPlatformServiceImpl(jdbcTemplate, glAccountReadPlatformService, officeReadPlatformService,
-                columnValidator, financialActivityAccountRepositoryWrapper, paginationHelper, sqlGenerator);
+                columnValidator, paginationParametersDataValidator, financialActivityAccountRepositoryWrapper, paginationHelper,
+                sqlGenerator);
     }
 
     @Bean
