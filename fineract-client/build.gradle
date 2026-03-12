@@ -67,7 +67,8 @@ task buildJavaSdk(type: org.openapitools.generator.gradle.plugin.tasks.GenerateT
         library: 'retrofit2',
         hideGenerationTimestamp: 'true',
         containerDefaultToNull: 'true',
-        oauth2Implementation: 'none'
+        oauth2Implementation: 'none',
+        useJakartaEe: 'true'
     ]
     generateModelTests = false
     generateApiTests = false
@@ -172,6 +173,7 @@ task cleanupGeneratedJavaFiles() {
                     .replaceAll(", \\)", ")")
                     .replaceAll(", , @HeaderMap", ", @HeaderMap")
                     .replaceAll("\\(, ", "(")
+                    .replaceAll("javax\\.annotation", "jakarta.annotation")
             }
             // Also set duplicates strategy for the copy task
             duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -210,9 +212,8 @@ tasks.named('licenseMain') {
 }
 
 java {
-    // keep this at Java 8, not 17; see https://issues.apache.org/jira/browse/FINERACT-1214
-    sourceCompatibility = JavaVersion.VERSION_1_8
-    targetCompatibility = JavaVersion.VERSION_1_8
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
 }
 
 tasks.withType(JavaCompile).configureEach {
